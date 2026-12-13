@@ -38,8 +38,15 @@ void ScrollView::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned hei
     nvgSave(vg);
     nvgScissor(vg, x, y, this->width, this->height);
 
+    // Táctil: la lista se arrastra y lo de adentro solo cuenta en la parte visible
+    if (Application::isTouchRecording())
+        Application::touchRecord(this, x, y, this->width, this->height, -1, true);
+    Application::touchPushClip(x, y, this->width, this->height);
+
     // Draw content view
     this->contentView->frame(ctx);
+
+    Application::touchPopClip();
 
     //Disable scissoring
     nvgRestore(vg);
@@ -124,6 +131,8 @@ void ScrollView::willDisappear(bool resetState)
 
 View* ScrollView::getDefaultFocus()
 {
+    if (!this->contentView)
+        return nullptr;
     return this->contentView->getDefaultFocus();
 }
 
@@ -245,6 +254,26 @@ void ScrollView::startScrolling(bool animated, float newScroll)
     this->invalidate(!animated); // layout immediately if not animated
 }
 
+void ScrollView::touchScrollTo(float start, float dy)
+{
+    if (!this->contentView)
+        return;
+
+    float contentHeight = (float)this->contentView->getHeight();
+    if (contentHeight <= (float)this->height || contentHeight <= 0.0f)
+        return;
+
+    float maximo = (contentHeight - (float)this->height) / contentHeight;
+    float nuevo  = start - dy / contentHeight;
+    if (nuevo < 0.0f)
+        nuevo = 0.0f;
+    if (nuevo > maximo)
+        nuevo = maximo;
+
+    this->startScrolling(false, nuevo);
+    this->scrollBarAlpha = Application::getTheme()->scrollBarAlphaFull;
+}
+
 void ScrollView::scrollAnimationTick()
 {
     this->invalidate();
@@ -261,8 +290,9 @@ void ScrollView::onChildFocusGained(View* child)
     if (child != this->contentView)
         return;
 
-    // Start scrolling
-    this->updateScrolling(true);
+    // Start scrolling (no si el foco vino de un toque: lo tocado ya está a la vista)
+    if (!Application::isFocusFromTouch())
+        this->updateScrolling(true);
 
     View::onChildFocusGained(child);
 }
