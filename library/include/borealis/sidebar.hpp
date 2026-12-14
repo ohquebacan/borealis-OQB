@@ -60,6 +60,7 @@ class SidebarItem : public View
     }
 
     virtual bool onClick();
+    bool onTouchTap(float x, float y) override;
 
     void setActive(bool active);
     bool isActive();
